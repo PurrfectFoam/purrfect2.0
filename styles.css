@@ -1778,6 +1778,23 @@ html[lang="ru"] { --hero-title-scale: .86; }
 .field.is-invalid select,
 .field.is-invalid textarea { border-color: #A8563A; }
 
+/* ---------- Приманка для спам-ботів ----------
+   Приховане поле pf_extra у формах замовлення та заявки. Відвідувач
+   його не бачить і не заповнює; бот заповнює все підряд — і сервер
+   відхиляє такий запит (api/_antispam.mjs).
+
+   Свідомо НЕ display:none і НЕ hidden: ботів навчили пропускати
+   приховані поля, а виїхане за край екрана — ні. Для озвучування
+   екранним читачем поле закрите через aria-hidden у розмітці,
+   а з переходу по Tab виведене через tabindex="-1". */
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 /* ---------- Автодоповнення ---------- */
 .field--combo { position: relative; }
 

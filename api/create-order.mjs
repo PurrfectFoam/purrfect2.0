@@ -18,6 +18,11 @@ import crypto from 'node:crypto';
 import { priceOrder } from './_catalog.mjs';
 import { sendJson, readJson } from './_http.mjs';
 import { wayforpayPacket } from './_wayforpay.mjs';
+import {
+  MAX_TOTAL_QTY, fromOurSite, honeypotFilled, tooFast,
+  clientIp, overLimit, noteHit, looksLikeName, hasLink,
+  REJECT, REJECT_RATE
+} from './_antispam.mjs';
 
 const SHIPPING_LABELS = {
   'np-warehouse': 'Нова Пошта — відділення / поштомат',
@@ -81,6 +86,20 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
+  /* --- рубіж 1: запит мусить прийти зі сторінки нашого сайту --- */
+  if (!fromOurSite(req)) {
+    console.warn('[order] відхилено: чужий Origin', req.headers?.origin || '(немає)');
+    return json({ ok: false, error: REJECT }, 403);
+  }
+
+  /* --- рубіж 2: ліміт частоти. Перевіряємо тут, щоб хвиля не
+         доходила до роботи; рахуємо далі, уже тільки справжні. --- */
+  const ip = clientIp(req);
+  if (overLimit(ip)) {
+    console.warn('[order] відхилено: перевищено ліміт частоти', ip);
+    return json({ ok: false, error: REJECT_RATE }, 429);
+  }
+
   let body;
   try {
     body = await readJson(req);
@@ -88,16 +107,37 @@ export default async function handler(req, res) {
     return json({ ok: false, error: 'Очікується JSON' }, 400);
   }
 
+  /* --- рубіж 3: приманка і час заповнення --- */
+  if (honeypotFilled(body)) {
+    console.warn('[order] відхилено: заповнена приманка', ip);
+    return json({ ok: false, error: REJECT }, 400);
+  }
+  if (tooFast(body)) {
+    console.warn('[order] відхилено: форму надіслано за', body.elapsed, 'мс', ip);
+    return json({ ok: false, error: REJECT }, 400);
+  }
+
   /* --- контакти --- */
   const name = clean(body?.customer?.name, 120);
   const phone = normPhone(body?.customer?.phone);
 
-  if (name.length < 3) return json({ ok: false, error: 'Вкажіть прізвище та імʼя' }, 400);
-  if (!phone)          return json({ ok: false, error: 'Некоректний номер телефону' }, 400);
+  /* --- рубіж 4: ім'я має бути схоже на ім'я --- */
+  if (!looksLikeName(name)) {
+    return json({ ok: false, error: 'Вкажіть справжнє прізвище та імʼя — лише літери, дефіс чи апостроф' }, 400);
+  }
+  if (!phone) return json({ ok: false, error: 'Некоректний номер телефону' }, 400);
 
   /* --- сума: рахуємо самі --- */
   const priced = priceOrder(body?.items);
   if (!priced.qty) return json({ ok: false, error: 'Кошик порожній' }, 400);
+
+  /* --- рубіж 5: розумна кількість --- */
+  if (priced.qty > MAX_TOTAL_QTY) {
+    return json({
+      ok: false,
+      error: `У роздріб приймаємо до ${MAX_TOTAL_QTY} флаконів за раз. Для більшої партії заповніть заявку в розділі «Для бізнесу» — запропонуємо умови.`
+    }, 400);
+  }
 
   /* --- доставка --- */
   const method = body?.delivery?.method;
@@ -133,6 +173,11 @@ export default async function handler(req, res) {
   const orderId = makeOrderId();
   const comment = clean(body?.comment, 500);
 
+  /* --- рубіж 6: без посилань у коментарі --- */
+  if (hasLink(comment)) {
+    return json({ ok: false, error: 'Приберіть посилання з коментаря — ми його не передаємо далі' }, 400);
+  }
+
   const siteUrl = (process.env.SITE_URL || process.env.URL || '').replace(/\/+$/, '');
 
   /* --- сповіщення --- */
@@ -156,6 +201,10 @@ export default async function handler(req, res) {
     comment ? `\n💬 ${tgEscape(comment)}` : null
   ].filter(Boolean).join('\n');
 
+  /* Замовлення пройшло всі перевірки — аж тепер воно йде в облік
+     лімітера. Так чесний покупець, який двічі помилився в телефоні,
+     своєї квоти не витрачає, а спам витрачає. */
+  noteHit(ip);
   await notifyTelegram(message);
 
   /* --- оплата карткою: єдиний спосіб --- */

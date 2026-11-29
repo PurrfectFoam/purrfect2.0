@@ -2,6 +2,12 @@
    Клієнту не можна довіряти суму — ми завжди перераховуємо її тут.
    Тримайте цей список синхронним із PRODUCTS у script.js. */
 
+/* Межа кількості на одну позицію. Була 99 — саме вона дозволила
+   спамерові 29.11.2026 надіслати «× 99 — 34 551 ₴». Та сама межа
+   стоїть у script.js (MAX_QTY), а загальна межа на замовлення —
+   MAX_TOTAL_QTY в _antispam.mjs. */
+import { MAX_PER_ITEM } from './_antispam.mjs';
+
 /* ---------- Чорна пʼятниця 2026 ----------
    Межі в UTC, бо функція тут і живе: Київ у листопаді — UTC+2, отже
      24.11 00:00 Київ = 23.11 22:00 UTC
@@ -58,11 +64,11 @@ export function priceOrder(rawItems, now = Date.now()) {
     const name = PRODUCTS[raw?.id];
     if (!name) continue;
 
-    const qty = Math.min(99, Math.max(1, Math.floor(Number(raw.qty) || 0)));
+    const qty = Math.min(MAX_PER_ITEM, Math.max(1, Math.floor(Number(raw.qty) || 0)));
     if (!qty) continue;
 
     const existing = items.find((i) => i.id === raw.id);
-    if (existing) existing.qty = Math.min(99, existing.qty + qty);
+    if (existing) existing.qty = Math.min(MAX_PER_ITEM, existing.qty + qty);
     else items.push({ id: raw.id, name, qty, price: PRICE });
   }
 

@@ -12,6 +12,22 @@
   'use strict';
 
   /* ==========================================================
+     ЗАХИСТ ФОРМ ВІД СПАМУ (клієнтська половина)
+     Серверна — в api/_antispam.mjs, там же й пояснення, навіщо.
+
+     PAGE_READY — мить, коли сторінка ожила. Різницю до натискання
+     кнопки надсилаємо на сервер: живий покупець не заповнює форму
+     за три секунди, а скрипт — саме так.
+
+     MAX_QTY — межа кількості на один аромат. Була 99; саме вона
+     дозволила спамерові 29.11.2026 надіслати «× 99 — 34 551 ₴».
+     Та сама межа стоїть на сервері (MAX_PER_ITEM в _antispam.mjs),
+     і правити треба обидва файли разом.
+     ========================================================== */
+  const PAGE_READY = Date.now();
+  const MAX_QTY = 20;
+
+  /* ==========================================================
      КАТАЛОГ
      Щоб змінити асортимент, ціну чи описи — правте лише цей
      блок. Фото карток лежать в image/.
@@ -373,7 +389,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) || '{}');
       Object.entries(raw).forEach(([id, qty]) => {
-        if (byId(id) && Number.isFinite(+qty) && +qty > 0) cart[id] = Math.min(99, Math.floor(+qty));
+        if (byId(id) && Number.isFinite(+qty) && +qty > 0) cart[id] = Math.min(MAX_QTY, Math.floor(+qty));
       });
     } catch { /* перший візит або приватний режим */ }
   };
@@ -447,7 +463,7 @@
 
   const addToCart = (id, n = 1) => {
     if (!byId(id)) return;
-    cart[id] = Math.min(99, (cart[id] || 0) + n);
+    cart[id] = Math.min(MAX_QTY, (cart[id] || 0) + n);
     saveCart();
     renderCart();
     bump();
@@ -459,7 +475,7 @@
      одного відчуваються як збій, а не як підтвердження. Клік по вже
      закритій картці — безпечний no-op. */
   const addBundle = () => {
-    PRODUCTS.forEach((p) => { cart[p.id] = Math.min(99, (cart[p.id] || 0) + 1); });
+    PRODUCTS.forEach((p) => { cart[p.id] = Math.min(MAX_QTY, (cart[p.id] || 0) + 1); });
     saveCart();
     renderCart();
     bump();
@@ -468,7 +484,7 @@
   };
 
   const setQty = (id, n) => {
-    if (n <= 0) delete cart[id]; else cart[id] = Math.min(99, n);
+    if (n <= 0) delete cart[id]; else cart[id] = Math.min(MAX_QTY, n);
     saveCart();
     renderCart();
   };
@@ -492,7 +508,7 @@
     if (diff === 0) return;
     PRODUCTS.forEach((p) => {
       const next = (cart[p.id] || 0) + diff;
-      if (next <= 0) delete cart[p.id]; else cart[p.id] = Math.min(99, next);
+      if (next <= 0) delete cart[p.id]; else cart[p.id] = Math.min(MAX_QTY, next);
     });
     saveCart();
     renderCart();
@@ -1140,6 +1156,9 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            /* Приманка й час заповнення — як у формі замовлення. */
+            pf_extra: v('pf_extra'),
+            elapsed: Date.now() - PAGE_READY,
             name: v('name'),
             contact: v('contact'),
             business: v('business'),
@@ -1149,13 +1168,20 @@
         });
 
         const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.ok) throw new Error(json.error || `Сервер відповів ${res.status}`);
+        if (!res.ok || !json.ok) {
+          /* Як і в формі замовлення: осмислену відмову 4xx показуємо
+             словами сервера, решту — загальним текстом. */
+          const fault = new Error(json.error || `Сервер відповів ${res.status}`);
+          if (res.status >= 400 && res.status < 500 && json.error) fault.shown = json.error;
+          throw fault;
+        }
 
         form.reset();
         status.textContent = 'Дякуємо за заявку! Ми зв\'яжемося з вами, щоб уточнити деталі та запропонувати відповідні умови.';
         status.classList.add('is-ok');
       } catch (err) {
-        status.textContent = 'Не вдалося надіслати заявку. Напишіть нам у Telegram або зателефонуйте — відповімо швидше.';
+        status.textContent = err?.shown
+          || 'Не вдалося надіслати заявку. Напишіть нам у Telegram або зателефонуйте — відповімо швидше.';
         status.classList.add('is-err');
         console.error('[b2b]', err);
       } finally {
@@ -1921,6 +1947,13 @@
     }
 
     return {
+      /* Два поля захисту від спаму. pf_extra — приманка: живий покупець
+         її не бачить і лишає порожньою, бот заповнює все підряд.
+         elapsed — скільки часу минуло від завантаження сторінки.
+         Сервер відхиляє заповнену приманку й відправку швидше
+         за три секунди. Не прибирайте. */
+      pf_extra: v('pf_extra'),
+      elapsed: Date.now() - PAGE_READY,
       customer: { name: v('name'), phone },
       delivery,
       payment: 'wayforpay',
@@ -2112,7 +2145,16 @@
         });
 
         const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.ok) throw new Error(json.error || `Сервер відповів ${res.status}`);
+        if (!res.ok || !json.ok) {
+          /* 4xx із текстом — сервер знає, що саме не так, і сказав це
+             зрозуміло: завелика кількість, посилання в коментарі,
+             ім'я не схоже на ім'я. Показуємо його слова, бо покупець
+             може це виправити. 5xx, збій мережі й відповідь без тексту
+             лишаються із загальним повідомленням у catch. */
+          const fault = new Error(json.error || `Сервер відповів ${res.status}`);
+          if (res.status >= 400 && res.status < 500 && json.error) fault.shown = json.error;
+          throw fault;
+        }
 
         if (json.wayforpay) {
           /* Сервер рахує суму сам, і саме його цифра піде в банк. Якщо
@@ -2154,8 +2196,10 @@
         status.classList.add('is-ok');
         status.scrollIntoView({ ...scrollOpts, block: 'center' });
       } catch (err) {
-        status.textContent = 'Не вдалося надіслати замовлення. Спробуйте ще раз або зателефонуйте нам — ми оформимо вручну.';
+        status.textContent = err?.shown
+          || 'Не вдалося надіслати замовлення. Спробуйте ще раз або зателефонуйте нам — ми оформимо вручну.';
         status.classList.add('is-err');
+        status.scrollIntoView({ ...scrollOpts, block: 'center' });
         console.error('[order]', err);
       } finally {
         submit.classList.remove('is-busy');

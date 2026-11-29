@@ -9,6 +9,11 @@
 */
 
 import { sendJson, readJson } from './_http.mjs';
+import {
+  fromOurSite, honeypotFilled, tooFast,
+  clientIp, overLimit, noteHit, looksLikeName,
+  REJECT, REJECT_RATE
+} from './_antispam.mjs';
 
 const clean = (s, max = 300) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -46,11 +51,34 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
+  /* Ті самі рубежі, що й у формі замовлення: інакше спам просто
+     переїде сюди — ця форма теж пише в ту саму групу Telegram.
+     Докладніше про кожен рубіж — у _antispam.mjs. */
+  if (!fromOurSite(req)) {
+    console.warn('[b2b] відхилено: чужий Origin', req.headers?.origin || '(немає)');
+    return json({ ok: false, error: REJECT }, 403);
+  }
+
+  const ip = clientIp(req);
+  if (overLimit(ip, 'b2b')) {
+    console.warn('[b2b] відхилено: перевищено ліміт частоти', ip);
+    return json({ ok: false, error: REJECT_RATE }, 429);
+  }
+
   let body;
   try {
     body = await readJson(req);
   } catch {
     return json({ ok: false, error: 'Очікується JSON' }, 400);
+  }
+
+  if (honeypotFilled(body)) {
+    console.warn('[b2b] відхилено: заповнена приманка', ip);
+    return json({ ok: false, error: REJECT }, 400);
+  }
+  if (tooFast(body)) {
+    console.warn('[b2b] відхилено: форму надіслано за', body.elapsed, 'мс', ip);
+    return json({ ok: false, error: REJECT }, 400);
   }
 
   const name = clean(body?.name, 120);
@@ -59,7 +87,11 @@ export default async function handler(req, res) {
   const volume = clean(body?.volume, 40);
   const comment = clean(body?.comment, 800);
 
-  if (name.length < 2)    return json({ ok: false, error: 'Вкажіть імʼя' }, 400);
+  /* Ім'я — як ім'я. Контакт і коментар не фільтруємо на посилання:
+     бізнес цілком законно пише t.me/… або адресу свого сайту. */
+  if (!looksLikeName(name, 2)) {
+    return json({ ok: false, error: 'Вкажіть справжнє імʼя — лише літери, дефіс чи апостроф' }, 400);
+  }
   if (contact.length < 5) return json({ ok: false, error: 'Вкажіть телефон або Telegram' }, 400);
   if (!business)          return json({ ok: false, error: 'Оберіть тип бізнесу' }, 400);
 
@@ -73,6 +105,7 @@ export default async function handler(req, res) {
     comment ? `\n💬 ${tgEscape(comment)}` : null
   ].filter(Boolean).join('\n');
 
+  noteHit(ip, 'b2b');
   const sent = await notifyTelegram(message);
   if (!sent) return json({ ok: false, error: 'Не вдалося надіслати заявку' }, 503);
 
