@@ -11,8 +11,8 @@
 import { sendJson, readJson } from './_http.mjs';
 import {
   fromOurSite, honeypotFilled, tooFast,
-  clientIp, overLimit, noteHit, looksLikeName,
-  REJECT, REJECT_RATE
+  clientIp, overLimit, noteHit, looksLikeName, looksJunk,
+  BUSINESS_TYPES, REJECT, REJECT_RATE
 } from './_antispam.mjs';
 
 const clean = (s, max = 300) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -92,8 +92,16 @@ export default async function handler(req, res) {
   if (!looksLikeName(name, 2)) {
     return json({ ok: false, error: 'Вкажіть справжнє імʼя — лише літери, дефіс чи апостроф' }, 400);
   }
-  if (contact.length < 5) return json({ ok: false, error: 'Вкажіть телефон або Telegram' }, 400);
-  if (!business)          return json({ ok: false, error: 'Оберіть тип бізнесу' }, 400);
+  if (contact.length < 5 || looksJunk(contact)) {
+    return json({ ok: false, error: 'Вкажіть телефон або Telegram' }, 400);
+  }
+  /* Тип бізнесу приходить із випадного списку, тож мусить бути одним
+     із його варіантів. У спамі 5 грудня тут стояло «test» — отже,
+     запит склали не нашою формою. */
+  if (!BUSINESS_TYPES.has(business)) {
+    console.warn('[b2b] відхилено: тип бізнесу не зі списку —', JSON.stringify(business), ip);
+    return json({ ok: false, error: 'Оберіть тип бізнесу' }, 400);
+  }
 
   const message = [
     '🤝 <b>Заявка на співпрацю</b>',

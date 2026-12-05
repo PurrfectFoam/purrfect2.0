@@ -34,9 +34,20 @@ const clean = (s, max = 300) => String(s ?? '').replace(/\s+/g, ' ').trim().slic
 
 const normPhone = (raw) => {
   const d = String(raw ?? '').replace(/\D/g, '');
-  if (d.length === 12 && d.startsWith('380')) return `+${d}`;
-  if (d.length === 10 && d.startsWith('0'))   return `+38${d}`;
-  return null;
+  let full = null;
+  if (d.length === 12 && d.startsWith('380')) full = d;
+  else if (d.length === 10 && d.startsWith('0')) full = `38${d}`;
+  if (!full) return null;
+
+  /* Код оператора або міста. В Україні немає жодного коду, що
+     починається з 0, 1, 2 чи 8 — такий номер просто не набрати.
+     У спамі 5 грудня 2026 стояло +380 00 9379992, і стара перевірка
+     його пропускала: цифр рівно дванадцять, починається на 380.
+     Мобільні (39, 50, 63, 66, 67, 68, 73, 91–99) і міські (31–38,
+     41–49, 51–57, 61–69) усі лишаються дійсними. */
+  if (!/^380[345679]/.test(full)) return null;
+
+  return `+${full}`;
 };
 
 const makeOrderId = () => {
@@ -205,6 +216,10 @@ export default async function handler(req, res) {
      лімітера. Так чесний покупець, який двічі помилився в телефоні,
      своєї квоти не витрачає, а спам витрачає. */
   noteHit(ip);
+  /* Пишемо в лог і прийняті замовлення теж: якщо спам прорветься знову,
+     буде з чим звірити відхилені спроби. Логи Vercel на безкоштовному
+     тарифі живуть близько години — дивитися треба одразу. */
+  console.info('[order] прийнято', orderId, 'ip', ip, 'флаконів', priced.qty);
   await notifyTelegram(message);
 
   /* --- оплата карткою: єдиний спосіб --- */
