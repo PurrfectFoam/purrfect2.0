@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap">
 <!-- ?v — версія файлу. Змінюйте число після кожної правки CSS чи JS,
      інакше браузери покупців можуть лишитися на старій версії. -->
-<link rel="stylesheet" href="styles.css?v=90">
+<link rel="stylesheet" href="styles.css?v=91">
 </head>
 <body>
 
@@ -115,7 +115,7 @@
 <main>
 
 <!-- ============================================================
-     2а. ЧОРНА П'ЯТНИЦЯ 2026 — ТИМЧАСОВИЙ ПЕРШИЙ ЕКРАН
+     2а. АКЦІЙНИЙ ПЕРШИЙ ЕКРАН (зараз: Новий рік 2026)
      ============================================================
      Свідомо зроблений на тих самих класах, що й звичайний перший
      екран: уся поведінка — пропорції, затемнення, перенос тексту
@@ -127,9 +127,16 @@
      звичайний перший екран. Без JavaScript відвідувач і пошуковик
      бачать звичайну сторінку — так і задумано.
 
-     Після 30 листопада секцію можна видалити цілком.
+     Блок багаторазовий: під наступну акцію міняються лише дати
+     у script.js та api/_catalog.mjs, текст тут і фото. Класи
+     навмисно нейтральні (.hero--sale, .sale__*), а не під конкретне
+     свято. Після 31 грудня секцію можна або оновити, або видалити.
+
+     ФОТО: у vercel.json на /image/ стоїть кеш на 30 днів, тож нові
+     знімки завжди кладемо під НОВИМИ іменами — інакше місяць
+     вертатиметься попередній банер.
      ============================================================ -->
-<section class="hero hero--bf" aria-label="Чорна п'ятниця: знижка 30% на весь асортимент">
+<section class="hero hero--sale" aria-label="Новорічна акція: знижка 30% на весь асортимент">
 
   <!-- Два розміри на кожну орієнтацію: вузький телефон не має тягнути
        картинку, розраховану на великий екран. Квадратний кадр для
@@ -145,32 +152,30 @@
        під яким і так лежить текст. -->
   <picture class="hero__media">
     <source media="(max-width: 640px)" sizes="100vw"
-            srcset="image/bf-mobile-720.jpg 720w, image/bf-mobile-1080.jpg 1080w">
-    <img src="image/bf-desktop-wide-2560.jpg" sizes="100vw"
-         srcset="image/bf-desktop-wide-1706.jpg 1706w, image/bf-desktop-wide-2560.jpg 2560w"
+            srcset="image/ny-mobile-720.jpg 720w, image/ny-mobile-1080.jpg 1080w">
+    <img src="image/ny-desktop-wide-2560.jpg" sizes="100vw"
+         srcset="image/ny-desktop-wide-1706.jpg 1706w, image/ny-desktop-wide-2560.jpg 2560w"
          width="2560" height="1067" decoding="async"
-         alt="Дівчина з піною на руках у русі поряд із великим флаконом мила-піни Purrfect Noir Essence серед піни.">
+         alt="Флакон мила-піни Purrfect у новорічній кулі зі снігом серед ялинкових гілок.">
   </picture>
 
   <div class="hero__scrim" aria-hidden="true"></div>
 
   <div class="hero__inner">
     <div class="hero__copy">
-      <p class="bf__kicker">Black Friday</p>
+      <p class="sale__kicker">Новий рік</p>
 
-      <!-- Перший рядок навмисно без примусових розривів: він довший за
-           гасло звичайного першого екрана, і на вузьких екранах жорсткі
-           переноси виштовхували текст за межі колонки. Окремим блоком
-           винесено лише «Black Friday». -->
+      <!-- Без примусових розривів: заголовок довший за гасло звичайного
+           першого екрана, і жорсткі переноси виштовхували б текст за межі
+           колонки на вузьких екранах. Хай переносить сам. -->
       <h2 class="hero__title">
-        Коли твій улюблений колір —
-        <span class="hero__title-line"><em>Black Friday</em></span>
+        Додай Purrfect до <em>святкових бажань</em>
       </h2>
 
-      <p class="bf__offer">−30% на весь асортимент Purrfect</p>
+      <p class="sale__offer">Новорічні −30% на весь асортимент Purrfect</p>
 
-      <p class="bf__price"><s>499 грн</s> <b>349 грн</b></p>
-      <p class="bf__dates">24–30 листопада 2026 року включно</p>
+      <p class="sale__price"><s>499 грн</s> <b>349 грн</b></p>
+      <p class="sale__dates">17–31 грудня 2026 року включно</p>
 
       <div class="hero__actions">
         <a class="btn" href="#aromaty">
@@ -181,9 +186,10 @@
         </a>
       </div>
 
-      <p class="bf__fine">
-        На всі аромати та будь-яку кількість.
-        Замовляйте на сайті або в Direct Instagram.
+      <p class="sale__fine">
+        На всі аромати та будь-яку кількість — від однієї пляшечки.
+        Акція діє на purrfect.com.ua та в Direct Instagram @purrfect.ua.
+        Знижка не сумується з іншими знижками. Доставку оплачує покупець.
       </p>
     </div>
   </div>
@@ -873,7 +879,7 @@
   <a class="btn btn--sm" href="#zamovlennya">Оформити</a>
 </div>
 
-<script src="script.js?v=90" defer></script>
-<script src="i18n.js?v=90" defer></script>
+<script src="script.js?v=91" defer></script>
+<script src="i18n.js?v=91" defer></script>
 </body>
 </html>

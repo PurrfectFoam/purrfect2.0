@@ -3017,11 +3017,17 @@ html {
 }
 
 /* ============================================================
-   ЧОРНА П'ЯТНИЦЯ 2026 — тимчасовий блок
+   АКЦІЙНИЙ РЕЖИМ (зараз: Новий рік 2026, 17–31 грудня)
    ============================================================
    Усе, що стосується акції, зібрано тут навмисно: коли вона
    скінчиться, цей блок видаляється цілком, і ніде більше нічого
    шукати не треба. Клас .promo ставить script.js за датою.
+
+   Імена класів нейтральні (.hero--sale, .sale__*), не під конкретне
+   свято: блок уже другий раз використовується як є — спершу Чорна
+   п'ятниця, тепер Новий рік. Під наступну акцію тут міняти нічого
+   не треба, лише дати у script.js та api/_catalog.mjs і вміст
+   секції в index.html.
    ============================================================ */
 
 /* Банер набору −10% і пункт FAQ про нього ховаємо: під час акції
@@ -3050,26 +3056,26 @@ html.promo [data-faq-bundle] {
    без JavaScript і для пошукових роботів сторінка лишається звичайною.
    display:flex, а не block, бо саме його має .hero — інакше розкладка
    всередині поїде. */
-.hero--bf { display: none; }
-html.promo .hero--bf { display: flex; }
-html.promo .hero:not(.hero--bf) { display: none; }
+.hero--sale { display: none; }
+html.promo .hero--sale { display: flex; }
+html.promo .hero:not(.hero--sale) { display: none; }
 
 /* Тримаємо праву частину кадру — там модель і флакон. Коли вікно
    вужче за сам кадр, зрізається ліве темне поле, а не товар.
    На телефоні діє окреме квадратне фото, тож правило тільки тут. */
 @media (min-width: 641px) {
-  .hero--bf .hero__media img { object-position: right center; }
+  .hero--sale .hero__media img { object-position: right center; }
 }
 
 /* Заголовок акції довший за гасло звичайного першого екрана, тож кегль
    менший: інакше він не вміщається в колонку й розпихає її ширше за
    екран, а за ним з'їжджає весь текст під ним. */
-.hero--bf .hero__title {
+.hero--sale .hero__title {
   font-size: calc(clamp(2rem, 4.4vw, 3.9rem) * var(--hero-title-scale, 1));
   text-wrap: balance;
 }
 
-.bf__kicker {
+.sale__kicker {
   margin-bottom: clamp(10px, 1.4vh, 16px);
   font-size: 11px;
   font-weight: 600;
@@ -3078,7 +3084,7 @@ html.promo .hero:not(.hero--bf) { display: none; }
   color: var(--gold);
 }
 
-.bf__offer {
+.sale__offer {
   margin-top: clamp(14px, 2vh, 22px);
   font-size: clamp(16px, 2.1vw, 22px);
   font-weight: 400;
@@ -3088,24 +3094,24 @@ html.promo .hero:not(.hero--bf) { display: none; }
 
 /* Ціни в один рядок: закреслена стара приглушена, нова — акцентна.
    Кегль більший за офер, бо саме цифра продає. */
-.bf__price {
+.sale__price {
   margin-top: clamp(8px, 1.2vh, 14px);
   font-size: clamp(24px, 3.4vw, 40px);
   line-height: 1.1;
 }
-.bf__price s {
+.sale__price s {
   margin-right: .45em;
   font-size: .62em;
   font-weight: 300;
   color: var(--text-3);
   text-decoration-thickness: 1px;
 }
-.bf__price b {
+.sale__price b {
   font-weight: 600;
   color: var(--gold);
 }
 
-.bf__dates {
+.sale__dates {
   margin-top: clamp(6px, 1vh, 10px);
   font-size: 12.5px;
   font-weight: 300;
@@ -3113,7 +3119,7 @@ html.promo .hero:not(.hero--bf) { display: none; }
   color: var(--text-2);
 }
 
-.bf__fine {
+.sale__fine {
   margin-top: clamp(12px, 1.8vh, 18px);
   max-width: 44ch;
   font-size: 11.5px;
@@ -3126,9 +3132,9 @@ html.promo .hero:not(.hero--bf) { display: none; }
    як у звичайному першому екрані. Тут лише підтискаємо дрібний текст,
    щоб уся пропозиція вміщалася без прокрутки. */
 @media (max-width: 640px) {
-  .hero--bf .hero__title {
+  .hero--sale .hero__title {
     font-size: calc(clamp(1.7rem, 7.6vw, 2.4rem) * var(--hero-title-scale, 1));
   }
-  .bf__price { font-size: clamp(24px, 7.4vw, 32px); }
-  .bf__fine { font-size: 11px; }
+  .sale__price { font-size: clamp(24px, 7.4vw, 32px); }
+  .sale__fine { font-size: 11px; }
 }
